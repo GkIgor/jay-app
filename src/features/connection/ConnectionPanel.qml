@@ -21,10 +21,14 @@ RowLayout {
         color: Theme.mutedText
         text: {
             switch (panel.connection.state) {
-            case ConnectionModel.Connected: return qsTr("Core online")
-            case ConnectionModel.Unavailable: return qsTr("Core offline")
-            case ConnectionModel.Registering: return qsTr("Registering…")
-            default: return qsTr("Connecting…")
+            case ConnectionModel.Connected:
+                return qsTr("Core online")
+            case ConnectionModel.Unavailable:
+                return qsTr("Core offline")
+            case ConnectionModel.Registering:
+                return qsTr("Registering…")
+            default:
+                return qsTr("Connecting…")
             }
         }
     }

@@ -8,6 +8,7 @@ Rectangle {
     property bool closeUp: false
     property bool idleMotion: true
     color: Theme.surface
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.margin
@@ -17,7 +18,11 @@ Rectangle {
             color: Theme.accent
             font.pixelSize: 14
             padding: 8
-            background: Rectangle { color: Theme.raisedSurface; radius: 16; border.color: Theme.border }
+            background: Rectangle {
+                color: Theme.raisedSurface
+                radius: 16
+                border.color: Theme.border
+            }
         }
         Item {
             Layout.fillWidth: true
@@ -35,7 +40,12 @@ Rectangle {
                     fillMode: Image.PreserveAspectCrop
                     scale: stage.closeUp ? 1.35 : 1
                     transformOrigin: Item.Top
-                    Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                    Behavior on scale {
+                        NumberAnimation {
+                            duration: 220
+                            easing.type: Easing.OutCubic
+                        }
+                    }
                     transform: Scale {
                         id: ambient
                         objectName: "avatarAmbient"
@@ -48,19 +58,47 @@ Rectangle {
                 }
             }
         }
+
         SequentialAnimation {
             running: stage.visible && stage.idleMotion
             loops: Animation.Infinite
-            NumberAnimation { target: ambient; property: "xScale"; from: 1; to: 1.018; duration: 2100; easing.type: Easing.InOutSine }
-            NumberAnimation { target: ambient; property: "xScale"; from: 1.018; to: 1; duration: 2100; easing.type: Easing.InOutSine }
+            NumberAnimation {
+                target: ambient
+                property: "xScale"
+                from: 1
+                to: 1.018
+                duration: 2100
+                easing.type: Easing.InOutSine
+            }
+            NumberAnimation {
+                target: ambient
+                property: "xScale"
+                from: 1.018
+                to: 1
+                duration: 2100
+                easing.type: Easing.InOutSine
+            }
             onStopped: ambient.xScale = 1
         }
-        Label { text: qsTr("Avatar view"); color: Theme.mutedText; font.pixelSize: 13 }
+
+        Label {
+            text: qsTr("Avatar view")
+            color: Theme.mutedText
+            font.pixelSize: 13
+        }
         Flow {
             Layout.fillWidth: true
             spacing: 4
-            ModeButton { text: qsTr("Portrait"); selected: !stage.closeUp; onClicked: stage.closeUp = false }
-            ModeButton { text: qsTr("Close-up"); selected: stage.closeUp; onClicked: stage.closeUp = true }
+            ModeButton {
+                text: qsTr("Portrait")
+                selected: !stage.closeUp
+                onClicked: stage.closeUp = false
+            }
+            ModeButton {
+                text: qsTr("Close-up")
+                selected: stage.closeUp
+                onClicked: stage.closeUp = true
+            }
             ModeButton {
                 text: stage.idleMotion ? qsTr("Pause motion") : qsTr("Play motion")
                 onClicked: stage.idleMotion = !stage.idleMotion

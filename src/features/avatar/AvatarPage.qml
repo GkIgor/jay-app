@@ -10,6 +10,7 @@ ScrollView {
     readonly property bool wide: width >= 760
     readonly property bool offline: connection.state === ConnectionModel.Unavailable
     readonly property bool online: connection.state === ConnectionModel.Connected
+
     contentWidth: availableWidth
     clip: true
 
@@ -31,7 +32,13 @@ ScrollView {
             Layout.fillHeight: true
             implicitHeight: details.implicitHeight + 2 * Theme.margin
             color: Theme.background
-            Rectangle { visible: page.wide; width: 1; height: parent.height; color: Theme.border }
+            Rectangle {
+                visible: page.wide
+                width: 1
+                height: parent.height
+                color: Theme.border
+            }
+
             ColumnLayout {
                 id: details
                 anchors.fill: parent
@@ -42,6 +49,7 @@ ScrollView {
                     bodyText: page.online ? qsTr("Your desktop session is connected.") :
                               page.offline ? qsTr("Waiting for the local daemon.") : qsTr("Opening your desktop session…")
                 }
+
                 ContextCard {
                     emphasized: true
                     heading: qsTr("Session connection")
@@ -50,9 +58,20 @@ ScrollView {
                     canRetry: page.offline
                     onRetryRequested: page.connection.reconnect()
                 }
-                Item { Layout.fillHeight: true }
-                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.border }
-                ModeButton { Layout.alignment: Qt.AlignRight; primary: true; text: qsTr("Open chats  →"); onClicked: page.openChats() }
+                Item {
+                    Layout.fillHeight: true
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 1
+                    color: Theme.border
+                }
+                ModeButton {
+                    Layout.alignment: Qt.AlignRight
+                    primary: true
+                    text: qsTr("Open chats  →")
+                    onClicked: page.openChats()
+                }
             }
         }
     }

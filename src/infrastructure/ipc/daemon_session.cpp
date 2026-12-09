@@ -157,6 +157,7 @@ void DaemonSession::readResponses() {
     if (requestId_.isEmpty()) {
       continue;
     }
+
     const auto document = QJsonDocument::fromJson(frame);
     if (!document.isObject()) {
       qCWarning(sessionLog) << "Invalid daemon response.";
@@ -192,6 +193,7 @@ void DaemonSession::readResponses() {
 
     const auto payload = response.value("payload").toObject();
     const auto chatId = requestChatId_;
+
     if (requestType_ == kCreateChat) {
       const auto chat = payload.value("chat").toObject();
       const auto id = chat.value("id").toString();
@@ -199,6 +201,7 @@ void DaemonSession::readResponses() {
         requestFailed(true);
         continue;
       }
+
       requestId_.clear();
       deadline_.stop();
       emit chatCreated(id, chat.value("title").toString());
@@ -208,6 +211,7 @@ void DaemonSession::readResponses() {
         requestFailed();
         continue;
       }
+
       QVariantList chats;
       for (const auto& entry : entries.toArray()) {
         const auto chat = entry.toObject();
@@ -217,6 +221,7 @@ void DaemonSession::readResponses() {
                                    {"title", chat.value("title").toString()}});
         }
       }
+
       requestId_.clear();
       deadline_.stop();
       emit chatsLoaded(chats);
@@ -228,6 +233,7 @@ void DaemonSession::readResponses() {
         requestFailed();
         continue;
       }
+
       QVariantList messages;
       int cursor = cursor_;
       bool invalid = false;
@@ -241,10 +247,12 @@ void DaemonSession::readResponses() {
         cursor = sequence;
         messages.append(message);
       }
+
       if (invalid || (more.toBool() && cursor == cursor_)) {
         requestFailed();
         continue;
       }
+
       requestId_.clear();
       deadline_.stop();
       requestChatId_.clear();
@@ -259,6 +267,7 @@ void DaemonSession::readResponses() {
         requestFailed(true);
         continue;
       }
+
       requestId_.clear();
       deadline_.stop();
       requestChatId_.clear();

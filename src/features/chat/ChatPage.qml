@@ -8,12 +8,14 @@ ColumnLayout {
 
     required property ConnectionModel connection
     readonly property bool connected: connection.state === ConnectionModel.Connected
+
     property var chats: []
     property string selectedChatId: ""
     property var messages: []
     property var drafts: ({})
     property var pendingReplies: ({})
     property var uncertainSends: ({})
+
     property string operation: ""
     property string operationChat: ""
     property string historyChat: ""
@@ -22,6 +24,7 @@ ColumnLayout {
     property bool listFailed: false
     property string historyNotice: ""
     property string listNotice: ""
+
     readonly property int maxDraftLength: 4000
     readonly property string draft: drafts[selectedChatId] || ""
     readonly property int pendingReply: pendingReplies[selectedChatId] || 0
@@ -54,6 +57,7 @@ ColumnLayout {
     function advance() {
         if (!connected || operation !== "")
             return
+
         if (listNeeded) {
             listNeeded = false
             operation = "list"
@@ -73,8 +77,10 @@ ColumnLayout {
     }
 
     function send() {
-        if (!connected || operation !== "" || !historyReady || uncertainSend || pendingReply || !draft.trim() || draft.length > maxDraftLength)
+        if (!connected || operation !== "" || !historyReady || uncertainSend ||
+                pendingReply || !draft.trim() || draft.length > maxDraftLength)
             return
+
         historyNotice = ""
         operation = "create"
         operationChat = selectedChatId
@@ -84,6 +90,7 @@ ColumnLayout {
     function retryReply() {
         if (!connected || operation !== "" || !historyReady || !pendingReply)
             return
+
         historyNotice = ""
         operation = "process"
         operationChat = selectedChatId
@@ -115,6 +122,7 @@ ColumnLayout {
         function onChatCreated(id, title) {
             if (page.operation !== "new")
                 return
+
             page.chats = [{ id: id, title: title }].concat(page.chats)
             page.selectedChatId = id
             page.finish()
@@ -123,6 +131,7 @@ ColumnLayout {
         function onChatCreateFailed(uncertain) {
             if (page.operation !== "new")
                 return
+
             page.listNotice = uncertain ? qsTr("Creation wasn’t confirmed. Refresh before trying again.")
                                         : qsTr("Could not start a chat.")
             page.finish()
@@ -131,6 +140,7 @@ ColumnLayout {
         function onChatsLoaded(chats) {
             if (page.operation !== "list")
                 return
+
             page.chats = chats
             page.listFailed = false
             if (!chats.some(chat => chat.id === page.selectedChatId))
@@ -141,6 +151,7 @@ ColumnLayout {
         function onChatListFailed() {
             if (page.operation !== "list")
                 return
+
             page.listFailed = page.connected
             page.finish()
         }
@@ -152,14 +163,17 @@ ColumnLayout {
                 page.finish()
                 return
             }
+
             page.messages = page.messages.concat(incoming)
             if (hasMore) {
                 page.connection.historyRequested(chatId, cursor)
                 return
             }
+
             const savedSequence = page.pendingReplies[chatId] || 0
             if (savedSequence && page.messages.some(message => message.role === 2 && message.sequence > savedSequence))
                 page.pendingReplies = page.record(page.pendingReplies, chatId, 0)
+
             page.historyChat = chatId
             page.scrollToLatest()
             page.finish()
@@ -168,12 +182,14 @@ ColumnLayout {
         function onMessageCreated(chatId, message) {
             if (page.operation !== "create" || page.operationChat !== chatId)
                 return
+
             page.drafts = page.record(page.drafts, chatId, "")
             page.pendingReplies = page.record(page.pendingReplies, chatId, message.sequence)
             if (page.selectedChatId === chatId && page.historyReady) {
                 page.messages = page.messages.concat([message])
                 page.scrollToLatest()
             }
+
             if (page.connected) {
                 page.operation = "process"
                 page.connection.replyRequested(chatId)
@@ -185,6 +201,7 @@ ColumnLayout {
         function onChatProcessed(chatId, message) {
             if (page.operation !== "process" || page.operationChat !== chatId)
                 return
+
             page.pendingReplies = page.record(page.pendingReplies, chatId, 0)
             if (page.selectedChatId === chatId && page.historyReady) {
                 page.messages = page.messages.concat([message])
@@ -196,6 +213,7 @@ ColumnLayout {
         function onChatOperationFailed(chatId, uncertain) {
             if (page.operationChat !== chatId)
                 return
+
             if (page.operation === "create" && uncertain)
                 page.uncertainSends = page.record(page.uncertainSends, chatId, true)
             if (chatId === page.selectedChatId) {
@@ -421,7 +439,8 @@ ColumnLayout {
             text: qsTr("Send")
             primary: true
             visible: !page.pendingReply && !page.uncertainSend
-            enabled: page.connected && page.historyReady && page.operation === "" && !!page.draft.trim() && page.draft.length <= page.maxDraftLength
+            enabled: page.connected && page.historyReady && page.operation === "" &&
+                     !!page.draft.trim() && page.draft.length <= page.maxDraftLength
             onClicked: page.send()
         }
     }
