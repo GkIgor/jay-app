@@ -22,10 +22,18 @@ ConnectionModel::ConnectionModel(QObject* parent) : QObject(parent) {
       [this] { setState(Registering); }, Qt::QueuedConnection);
   connect(
       session, &ipc::DaemonSession::ready, this,
-      [this] { setState(Connected); }, Qt::QueuedConnection);
+      [this](bool chatLatency) {
+        chatLatencySupported_ = chatLatency;
+        setState(Connected);
+      },
+      Qt::QueuedConnection);
   connect(
       session, &ipc::DaemonSession::unavailable, this,
-      [this] { setState(Unavailable); }, Qt::QueuedConnection);
+      [this] {
+        chatLatencySupported_ = false;
+        setState(Unavailable);
+      },
+      Qt::QueuedConnection);
   connect(this, &ConnectionModel::chatListRequested, session,
           &ipc::DaemonSession::listChats, Qt::QueuedConnection);
   connect(session, &ipc::DaemonSession::chatsLoaded, this,
@@ -44,6 +52,8 @@ ConnectionModel::ConnectionModel(QObject* parent) : QObject(parent) {
           &ipc::DaemonSession::createMessage, Qt::QueuedConnection);
   connect(this, &ConnectionModel::replyRequested, session,
           &ipc::DaemonSession::processChat, Qt::QueuedConnection);
+  connect(this, &ConnectionModel::latencyReportRequested, session,
+          &ipc::DaemonSession::reportChatLatency, Qt::QueuedConnection);
   connect(session, &ipc::DaemonSession::messagesLoaded, this,
           &ConnectionModel::messagesLoaded, Qt::QueuedConnection);
   connect(session, &ipc::DaemonSession::chatOperationFailed, this,
@@ -62,6 +72,10 @@ ConnectionModel::~ConnectionModel() {
 }
 
 ConnectionModel::State ConnectionModel::state() const { return state_; }
+
+bool ConnectionModel::chatLatencySupported() const {
+  return chatLatencySupported_;
+}
 
 void ConnectionModel::reconnect() { emit connectionRequested(); }
 

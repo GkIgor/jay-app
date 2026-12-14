@@ -20,13 +20,15 @@ class DaemonSession final : public QObject {
   void listChats();
   void createChat(const QString& title);
   void listMessages(const QString& chatId, int cursor);
-  void createMessage(const QString& chatId, const QString& content);
-  void processChat(const QString& chatId);
+  void createMessage(const QString& chatId, const QString& content,
+                     const QString& token);
+  void processChat(const QString& chatId, const QString& token, bool retry);
+  void reportChatLatency(const QVariantMap& report);
 
  signals:
   void connecting();
   void registering();
-  void ready();
+  void ready(bool chatLatency);
   void unavailable();
   void chatsLoaded(const QVariantList& chats);
   void chatListFailed();
@@ -40,7 +42,8 @@ class DaemonSession final : public QObject {
 
  private:
   void registerClient();
-  void sendRequest(int type, const QJsonObject& payload);
+  void sendRequest(int type, const QJsonObject& payload,
+                   const QString& token = {}, bool retry = false);
   void requestFailed(bool uncertain = false);
   void readResponses();
   void fail();
@@ -51,6 +54,7 @@ class DaemonSession final : public QObject {
   int cursor_ = 0;
   int requestType_ = 0;
   bool registered_ = false;
+  bool chatLatencySupported_ = false;
   bool active_ = false;
   LocalSocket socket_;
 };

@@ -6,7 +6,7 @@ qt_standard_project_setup()
 
 qt_add_executable(jay-app src/app/main.cpp)
 target_compile_features(jay-app PRIVATE cxx_std_20)
-target_include_directories(jay-app PRIVATE src/features/connection)
+target_include_directories(jay-app PRIVATE src/features/chat src/features/connection)
 target_link_libraries(jay-app PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Network)
 
 set_source_files_properties(src/app/Main.qml PROPERTIES QT_RESOURCE_ALIAS Main.qml)
@@ -27,6 +27,8 @@ qt_add_qml_module(jay-app
   VERSION 1.0
   RESOURCE_PREFIX /qt/qml
   SOURCES
+    src/features/chat/chat_latency.cpp
+    src/features/chat/chat_latency.h
     src/features/connection/connection_model.cpp
     src/features/connection/connection_model.h
     src/infrastructure/ipc/daemon_session.cpp

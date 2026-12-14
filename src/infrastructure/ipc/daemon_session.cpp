@@ -17,6 +17,8 @@ constexpr int kListChats = 204;
 constexpr int kCreateMessage = 300;
 constexpr int kListMessages = 303;
 constexpr int kProcessChat = 350;
+constexpr int kReportChatLatency = 351;
+constexpr qint64 kMaxLatencyWriteBacklog = 16 * 1024;
 constexpr int kHistoryLimit = 30;
 constexpr int kInferenceTimeoutMs = 45000;
 
@@ -109,39 +111,65 @@ void DaemonSession::listMessages(const QString& chatId, int cursor) {
                               {"limit", kHistoryLimit}});
 }
 
-void DaemonSession::createMessage(const QString& chatId,
-                                  const QString& content) {
+void DaemonSession::createMessage(const QString& chatId, const QString& content,
+                                  const QString& token) {
   if (!registered_ || !requestId_.isEmpty()) {
     emit chatOperationFailed(chatId, false);
     return;
   }
   requestChatId_ = chatId;
-  sendRequest(kCreateMessage, {{"chat_id", chatId}, {"content", content}});
+  sendRequest(kCreateMessage, {{"chat_id", chatId}, {"content", content}},
+              token);
 }
 
-void DaemonSession::processChat(const QString& chatId) {
+void DaemonSession::processChat(const QString& chatId, const QString& token,
+                                bool retry) {
   if (!registered_ || !requestId_.isEmpty()) {
     emit chatOperationFailed(chatId, false);
     return;
   }
   requestChatId_ = chatId;
-  sendRequest(kProcessChat, {{"chat_id", chatId}});
+  sendRequest(kProcessChat, {{"chat_id", chatId}}, token, retry);
 }
 
-void DaemonSession::sendRequest(int type, const QJsonObject& payload) {
-  requestType_ = type;
-  requestId_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+QJsonObject requestEnvelope(int type, const QString& requestId,
+                            const QJsonObject& payload) {
   const QString clientId = QStringLiteral("client_jay_app");
-  const QJsonObject request{
+  return QJsonObject{
       {"protocol_version", kProtocolVersion},
-      {"request_id", requestId_},
+      {"request_id", requestId},
       {"client_id", clientId},
       {"type", type},
       {"payload", payload},
   };
+}
+
+void DaemonSession::reportChatLatency(const QVariantMap& report) {
+  if (!registered_ || !chatLatencySupported_ ||
+      socket_.bytesToWrite() >= kMaxLatencyWriteBacklog) {
+    return;
+  }
+
+  const auto request = requestEnvelope(
+      kReportChatLatency, QUuid::createUuid().toString(QUuid::WithoutBraces),
+      QJsonObject::fromVariantMap(report));
+  socket_.write(QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n');
+}
+
+void DaemonSession::sendRequest(int type, const QJsonObject& payload,
+                                const QString& token, bool retry) {
+  requestType_ = type;
+  requestId_ = QUuid::createUuid().toString(QUuid::WithoutBraces);
+  auto request = requestEnvelope(type, requestId_, payload);
+  if (chatLatencySupported_ && !token.isEmpty()) {
+    request.insert("chat_latency",
+                   QJsonObject{{"token", token}, {"retry", retry}});
+  } else {
+    qCDebug(sessionLog) << "Sending daemon request:" << type << requestId_;
+  }
+
   const QByteArray frame =
       QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
-  qCDebug(sessionLog) << "Sending daemon request:" << type << requestId_;
   if (type != kRegisterClient) {
     deadline_.start(type == kProcessChat ? kInferenceTimeoutMs
                                          : kConnectionTimeoutMs);
@@ -187,7 +215,9 @@ void DaemonSession::readResponses() {
       requestId_.clear();
       deadline_.stop();
       registered_ = true;
-      emit ready();
+      chatLatencySupported_ =
+          response.value("payload").toObject().value("chat_latency").toBool();
+      emit ready(chatLatencySupported_);
       continue;
     }
 
@@ -313,6 +343,7 @@ void DaemonSession::fail() {
   const int type = requestType_;
   const auto chatId = requestChatId_;
   registered_ = false;
+  chatLatencySupported_ = false;
   deadline_.stop();
   requestId_.clear();
   requestChatId_.clear();

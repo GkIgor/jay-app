@@ -18,6 +18,7 @@ ColumnLayout {
 
     property string operation: ""
     property string operationChat: ""
+    property string operationTrace: ""
     property string historyChat: ""
     property bool historyNeeded: false
     property bool listNeeded: false
@@ -30,6 +31,12 @@ ColumnLayout {
     readonly property int pendingReply: pendingReplies[selectedChatId] || 0
     readonly property bool uncertainSend: uncertainSends[selectedChatId] === true
     readonly property bool historyReady: historyChat === selectedChatId && selectedChatId !== ""
+
+    ChatLatency {
+        id: latency
+        reporting: page.connection.chatLatencySupported
+        onReportReady: report => page.connection.latencyReportRequested(report)
+    }
 
     function record(map, chatId, value) {
         const next = Object.assign({}, map)
@@ -47,6 +54,7 @@ ColumnLayout {
     }
 
     function resetHistory() {
+        latency.historyReset()
         historyChat = ""
         messages = []
         historyNotice = ""
@@ -73,6 +81,7 @@ ColumnLayout {
     function finish() {
         operation = ""
         operationChat = ""
+        operationTrace = ""
         advance()
     }
 
@@ -81,20 +90,24 @@ ColumnLayout {
                 pendingReply || !draft.trim() || draft.length > maxDraftLength)
             return
 
+        operationTrace = latency.start(ChatLatency.Send, selectedChatId, feed)
         historyNotice = ""
         operation = "create"
         operationChat = selectedChatId
-        connection.messageRequested(operationChat, draft.trim())
+        latency.saveStarted(operationChat)
+        connection.messageRequested(operationChat, draft.trim(), operationTrace)
     }
 
     function retryReply() {
         if (!connected || operation !== "" || !historyReady || !pendingReply)
             return
 
+        operationTrace = latency.start(ChatLatency.Retry, selectedChatId, feed)
         historyNotice = ""
         operation = "process"
         operationChat = selectedChatId
-        connection.replyRequested(operationChat)
+        latency.generationStarted(operationChat)
+        connection.replyRequested(operationChat, operationTrace, true)
     }
 
     function scrollToLatest() {
@@ -102,12 +115,17 @@ ColumnLayout {
     }
 
     Component.onCompleted: refresh()
-    onSelectedChatIdChanged: resetHistory()
+    onSelectedChatIdChanged: {
+        latency.notVisible()
+        resetHistory()
+    }
+    onVisibleChanged: if (!visible) latency.notVisible()
     onConnectedChanged: {
         if (connected) {
             listNeeded = true
             resetHistory()
         } else {
+            latency.disconnected()
             chats = []
             messages = []
             historyChat = ""
@@ -183,6 +201,7 @@ ColumnLayout {
             if (page.operation !== "create" || page.operationChat !== chatId)
                 return
 
+            latency.saveFinished(chatId)
             page.drafts = page.record(page.drafts, chatId, "")
             page.pendingReplies = page.record(page.pendingReplies, chatId, message.sequence)
             if (page.selectedChatId === chatId && page.historyReady) {
@@ -192,7 +211,8 @@ ColumnLayout {
 
             if (page.connected) {
                 page.operation = "process"
-                page.connection.replyRequested(chatId)
+                latency.generationStarted(chatId)
+                page.connection.replyRequested(chatId, page.operationTrace, false)
             } else {
                 page.finish()
             }
@@ -202,10 +222,14 @@ ColumnLayout {
             if (page.operation !== "process" || page.operationChat !== chatId)
                 return
 
+            latency.generationFinished(chatId)
             page.pendingReplies = page.record(page.pendingReplies, chatId, 0)
             if (page.selectedChatId === chatId && page.historyReady) {
                 page.messages = page.messages.concat([message])
                 page.scrollToLatest()
+                latency.replyApplied(chatId, message.id)
+            } else {
+                latency.notVisible()
             }
             page.finish()
         }
@@ -214,6 +238,7 @@ ColumnLayout {
             if (page.operationChat !== chatId)
                 return
 
+            latency.failed(chatId)
             if (page.operation === "create" && uncertain)
                 page.uncertainSends = page.record(page.uncertainSends, chatId, true)
             if (chatId === page.selectedChatId) {
@@ -378,6 +403,10 @@ ColumnLayout {
                         text: modelData.role === 1 ? qsTr("You") : modelData.role === 2 ? qsTr("Jay") : qsTr("Message")
                     }
                     Label {
+                        id: messageBody
+                        readonly property bool tracedReply: latency.replyId !== "" && latency.replyId === modelData.id
+                        onTracedReplyChanged: latency.observeReply(messageBody, tracedReply)
+                        Component.onCompleted: if (tracedReply) latency.observeReply(messageBody, true)
                         Layout.fillWidth: true
                         color: Theme.text
                         wrapMode: Text.Wrap

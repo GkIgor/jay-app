@@ -1,4 +1,6 @@
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickItem>
@@ -134,6 +136,54 @@ int main(int argc, char** argv) {
   CHECK(draft() == "n");
   CHECK(click(named("sendMessage")));
   CHECK(waitFor([&] { return count() == 2 && text("Mock Response"); }));
+  if (qEnvironmentVariableIsSet("JAY_TEST_CHAT_LATENCY_STORE")) {
+    const auto marker = QFileInfo(argv[1]).dir().filePath("visible-report");
+    CHECK(waitFor([&] { return QFile::exists(marker); }));
+  }
+  if (qEnvironmentVariableIsSet("JAY_TEST_CHAT_LATENCY")) {
+    CHECK(typeKey(Qt::Key_K));
+    auto* send = named("sendMessage");
+    CHECK(send && send->isEnabled());
+    send->forceActiveFocus();
+    QTest::keyClick(win, Qt::Key_Space);
+    CHECK(waitFor([&] { return count() == 4 && draft().isEmpty(); }));
+
+    CHECK(typeKey(Qt::Key_F));
+    CHECK(click(named("sendMessage")));
+    CHECK(waitFor([&] {
+      return count() == 5 && named("retryReply") &&
+             named("retryReply")->isEnabled();
+    }));
+    CHECK(click(named("retryReply")));
+    CHECK(waitFor([&] { return count() == 6; }));
+
+    CHECK(typeKey(Qt::Key_H));
+    CHECK(click(named("sendMessage")));
+    CHECK(waitFor([&] { return text("Jay is replying…") != nullptr; }));
+    const auto replyCount = replies.count();
+    win->hide();
+    CHECK(waitFor([&] { return replies.count() == replyCount + 1; }));
+    win->show();
+    CHECK(waitFor([&] { return win->isExposed() && count() == 8; }));
+
+    CHECK(typeKey(Qt::Key_V));
+    CHECK(click(named("sendMessage")));
+    CHECK(waitFor([&] { return text("Jay is replying…") != nullptr; }));
+    auto* feed = named("messageFeed");
+    CHECK(feed != nullptr);
+    feed->setOpacity(0);
+    CHECK(waitFor([&] { return count() == 10; }));
+    QTest::qWait(2200);
+    feed->setOpacity(1);
+    CHECK(waitFor([&] { return text("Mock Response") != nullptr; }));
+
+    CHECK(typeKey(Qt::Key_D));
+    CHECK(click(named("sendMessage")));
+    CHECK(waitFor(
+        [&] { return m.state() == jay::ConnectionModel::Unavailable; }));
+    CHECK(!text("Jay is replying…"));
+    QTest::qWait(150);
+  }
   qInfo() << "PASS: 32-message pagination, separate drafts, failed response + "
              "reply-only retry over real "
              "IPC, switch during reply without stale messages, draft across "
